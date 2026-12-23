@@ -1,0 +1,37 @@
+name: Voices int8
+# Версія 18: стиснені голоси для слабких телефонів. Запускається сама, коли змінився цей файл або quant_voices.py,
+# і з dodaty-holosy.bat (після нових голосів «Ніка»). Результат — реліз voices8 цього репозиторію.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/quant_voices.py'
+      - '.github/workflows/voices.yml'
+permissions:
+  contents: write
+jobs:
+  int8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install onnx onnxruntime numpy
+      - env:
+          OWNER: ${{ github.repository_owner }}
+        run: python tools/quant_voices.py work out 2>&1 | tee log-voices.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view voices8 --repo ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create voices8 --repo ${{ github.repository }} --title voices8 --notes "Стиснені голоси (int8)" --latest=false
+          ls out
+          gh release upload voices8 out/* --repo ${{ github.repository }} --clobber
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: log-voices
+          path: log-voices.txt
+          if-no-files-found: ignore
